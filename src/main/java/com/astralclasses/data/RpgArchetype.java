@@ -25,7 +25,7 @@ public enum RpgArchetype {
     CONSTELLATION_HERALD("constellation_herald", RpgClass.STARCALLER, 0xFFD54F),
     ECLIPSE_WEAVER("eclipse_weaver", RpgClass.STARCALLER, 0xFF8A65);
 
-    public static final int UNLOCK_LEVEL = 5;
+    public static final int UNLOCK_LEVEL = 10;
 
     private final String id;
     private final RpgClass parentClass;
