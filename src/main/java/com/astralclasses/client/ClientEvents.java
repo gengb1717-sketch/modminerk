@@ -1,9 +1,11 @@
 package com.astralclasses.client;
 
 import com.astralclasses.AstralClassesMod;
+import com.astralclasses.client.gui.AbilitySelectionScreen;
 import com.astralclasses.client.gui.ArchetypeSelectionScreen;
 import com.astralclasses.client.gui.ClassSelectionScreen;
 import com.astralclasses.data.PlayerClassData;
+import com.astralclasses.network.CycleAbilityPayload;
 import com.astralclasses.network.UseClassAbilityPayload;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -32,6 +34,20 @@ public class ClientEvents {
                 mc.setScreen(new ClassSelectionScreen());
             } else {
                 mc.setScreen(new ArchetypeSelectionScreen());
+            }
+        }
+
+        while (ModKeyBindings.ABILITY_MENU_KEY.consumeClick()) {
+            PlayerClassData data = ClientClassCache.get();
+            if (data.hasClass()) {
+                mc.setScreen(new AbilitySelectionScreen());
+            }
+        }
+
+        while (ModKeyBindings.CYCLE_ABILITY_KEY.consumeClick()) {
+            PlayerClassData data = ClientClassCache.get();
+            if (data.hasClass()) {
+                PacketDistributor.sendToServer(new CycleAbilityPayload());
             }
         }
     }

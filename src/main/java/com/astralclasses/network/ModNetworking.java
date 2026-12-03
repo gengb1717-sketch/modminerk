@@ -9,7 +9,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetworking {
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
 
         registrar.playToClient(
                 SyncClassDataPayload.TYPE,
@@ -30,6 +30,21 @@ public class ModNetworking {
                 UseClassAbilityPayload.TYPE,
                 UseClassAbilityPayload.STREAM_CODEC,
                 UseClassAbilityPayload::handleServer
+        );
+        registrar.playToServer(
+                UpgradeSkillPayload.TYPE,
+                UpgradeSkillPayload.STREAM_CODEC,
+                UpgradeSkillPayload::handleServer
+        );
+        registrar.playToServer(
+                SelectAbilityPayload.TYPE,
+                SelectAbilityPayload.STREAM_CODEC,
+                SelectAbilityPayload::handleServer
+        );
+        registrar.playToServer(
+                CycleAbilityPayload.TYPE,
+                CycleAbilityPayload.STREAM_CODEC,
+                CycleAbilityPayload::handleServer
         );
     }
 

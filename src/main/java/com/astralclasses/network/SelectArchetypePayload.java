@@ -39,7 +39,7 @@ public record SelectArchetypePayload(String archetypeId) implements CustomPacket
             if (!data.hasClass() || data.hasArchetype()) {
                 return;
             }
-            if (player.experienceLevel < RpgArchetype.UNLOCK_LEVEL) {
+            if (data.getClassLevel() < RpgArchetype.UNLOCK_LEVEL) {
                 player.sendSystemMessage(
                         Component.translatable("msg.astralclasses.archetype_need_level", RpgArchetype.UNLOCK_LEVEL)
                                 .withStyle(ChatFormatting.RED)
