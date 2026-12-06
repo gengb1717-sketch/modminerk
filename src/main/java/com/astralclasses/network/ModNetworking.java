@@ -5,6 +5,7 @@ import com.astralclasses.data.PlayerClassData;
 import com.astralclasses.logic.VfxType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -12,7 +13,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetworking {
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("3");
+        PayloadRegistrar registrar = event.registrar("4");
 
         registrar.playToClient(
                 SyncClassDataPayload.TYPE,
@@ -73,7 +74,9 @@ public class ModNetworking {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(anchor, payload);
     }
 
-    public static void syncFreeze(Entity target, int durationTicks, boolean shatterVfx) {
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new FreezeEntityPayload(target.getId(), durationTicks, shatterVfx));
+    public static void syncFreeze(LivingEntity target, int durationTicks, boolean shatterVfx,
+                                  float yRot, float xRot, float yHeadRot, float yBodyRot) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
+                new FreezeEntityPayload(target.getId(), durationTicks, shatterVfx, yRot, xRot, yHeadRot, yBodyRot));
     }
 }

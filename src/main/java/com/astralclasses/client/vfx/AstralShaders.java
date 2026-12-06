@@ -20,26 +20,37 @@ public class AstralShaders {
 
     private static ShaderInstance energyShader;
     private static ShaderInstance iceShader;
+    private static ShaderInstance fireShader;
+    private static ShaderInstance cloudShader;
+    private static ShaderInstance stoneShader;
 
     @SubscribeEvent
     public static void onRegisterShaders(RegisterShadersEvent event) {
         try {
-            event.registerShader(
-                    new ShaderInstance(
-                            event.getResourceProvider(),
-                            ResourceLocation.fromNamespaceAndPath(AstralClassesMod.MOD_ID, "astral_energy"),
-                            DefaultVertexFormat.POSITION_TEX_COLOR
-                    ),
-                    shader -> energyShader = shader
-            );
-            event.registerShader(
-                    new ShaderInstance(
-                            event.getResourceProvider(),
-                            ResourceLocation.fromNamespaceAndPath(AstralClassesMod.MOD_ID, "astral_ice"),
-                            DefaultVertexFormat.POSITION_TEX_COLOR
-                    ),
-                    shader -> iceShader = shader
-            );
+            event.registerShader(new ShaderInstance(
+                    event.getResourceProvider(),
+                    ResourceLocation.fromNamespaceAndPath(AstralClassesMod.MOD_ID, "astral_energy"),
+                    DefaultVertexFormat.POSITION_TEX_COLOR), s -> energyShader = s);
+
+            event.registerShader(new ShaderInstance(
+                    event.getResourceProvider(),
+                    ResourceLocation.fromNamespaceAndPath(AstralClassesMod.MOD_ID, "astral_ice"),
+                    DefaultVertexFormat.POSITION_TEX_COLOR), s -> iceShader = s);
+
+            event.registerShader(new ShaderInstance(
+                    event.getResourceProvider(),
+                    ResourceLocation.fromNamespaceAndPath(AstralClassesMod.MOD_ID, "astral_fire"),
+                    DefaultVertexFormat.POSITION_TEX_COLOR), s -> fireShader = s);
+
+            event.registerShader(new ShaderInstance(
+                    event.getResourceProvider(),
+                    ResourceLocation.fromNamespaceAndPath(AstralClassesMod.MOD_ID, "astral_cloud"),
+                    DefaultVertexFormat.POSITION_TEX_COLOR), s -> cloudShader = s);
+
+            event.registerShader(new ShaderInstance(
+                    event.getResourceProvider(),
+                    ResourceLocation.fromNamespaceAndPath(AstralClassesMod.MOD_ID, "astral_stone"),
+                    DefaultVertexFormat.POSITION_TEX_COLOR), s -> stoneShader = s);
         } catch (IOException e) {
             LOGGER.error("Failed to load Astral Classes custom shaders; falling back to vanilla shaders.", e);
         }
@@ -51,5 +62,17 @@ public class AstralShaders {
 
     public static ShaderInstance getIceShader() {
         return iceShader != null ? iceShader : GameRenderer.getPositionColorShader();
+    }
+
+    public static ShaderInstance getFireShader() {
+        return fireShader != null ? fireShader : GameRenderer.getPositionColorShader();
+    }
+
+    public static ShaderInstance getCloudShader() {
+        return cloudShader != null ? cloudShader : GameRenderer.getPositionColorShader();
+    }
+
+    public static ShaderInstance getStoneShader() {
+        return stoneShader != null ? stoneShader : GameRenderer.getPositionColorShader();
     }
 }

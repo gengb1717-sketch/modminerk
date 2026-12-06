@@ -129,8 +129,8 @@ public class ClassAbilityHandler {
     private static void activateWarriorSurge(ServerPlayer player) {
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 140, 0));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 140, 1));
-        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
-                0xE05A47, 0xFFD166, 2.4f, 24);
+        ModNetworking.spawnVfx(player, VfxType.WIND_VORTEX, player.position(), player.position(),
+                0xE05A47, 0xFFD166, 2.8f, 26);
         playSoundAndNotify(player, SoundEvents.PLAYER_ATTACK_CRIT, "Боевой натиск");
     }
 
@@ -213,6 +213,8 @@ public class ClassAbilityHandler {
                 0xF59E0B, 0xFEF08A, (float) radius, 18);
         ModNetworking.spawnVfx(player, VfxType.SLASH_ARC, c.add(0, 0.2, 0), c.subtract(player.getLookAngle().scale(3.0)),
                 0xFBBF24, 0xFFFFFF, (float) radius, 18);
+        ModNetworking.spawnVfx(player, VfxType.WIND_VORTEX, player.position(), player.position(),
+                0xFDE047, 0xE2E8F0, (float) radius, 26);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().playerAttack(player), dmg);
@@ -269,7 +271,7 @@ public class ClassAbilityHandler {
         float dmg = 9.0f + data.getSkillRank("giant_might") * 2.5f + (data.isRaging() ? 3.5f : 0f);
 
         ModNetworking.spawnVfx(player, VfxType.EARTH_SLAM, player.position(), player.position(),
-                0xC98A4B, 0xFDE047, (float) radius, 32);
+                0xC98A4B, 0xFDE047, (float) radius, 44);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().playerAttack(player), dmg);
@@ -312,7 +314,7 @@ public class ClassAbilityHandler {
         float dmg = 10.0f + data.getSkillRank("giant_might") * 2.5f + (data.isRaging() ? 3.0f : 0f);
 
         ModNetworking.spawnVfx(player, VfxType.FLAME_NOVA, player.position(), player.position(),
-                0xFF5722, 0xFDE047, (float) radius, 32);
+                0xFF5722, 0xFDE047, (float) radius, 44);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().onFire(), dmg);
@@ -633,7 +635,7 @@ public class ClassAbilityHandler {
         float dmg = 11.5f * magicMult * masteryMult;
 
         ModNetworking.spawnVfx(player, VfxType.FLAME_NOVA, player.position(), player.position(),
-                0xFF5722, 0xFDE047, (float) radius, 34);
+                0xFF5722, 0xFDE047, (float) radius, 44);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().onFire(), dmg);

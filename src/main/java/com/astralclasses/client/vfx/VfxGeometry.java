@@ -349,4 +349,105 @@ public class VfxGeometry {
             crossedBeam(vc, mat, p0, p1, ribbonHalfWidth, (float) t0 * 4f, (float) t1 * 4f, cr, cg, cb, alpha);
         }
     }
+
+    /**
+     * Камеро-ориентированное объёмное облако пыли/дыма/ветра (для CLOUD_VOLUMETRIC).
+     */
+    public static void drawBillboardPuff(VertexConsumer vc, Matrix4f mat, Vec3 center, Vec3 camPos,
+                                         double halfSize, double rollRad, int hex, float alpha) {
+        Vec3 toCam = camPos.subtract(center);
+        double distSq = toCam.lengthSqr();
+        if (distSq < 1e-4) return;
+        toCam = toCam.scale(1.0 / Math.sqrt(distSq));
+
+        Vec3 worldUp = Math.abs(toCam.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = toCam.cross(worldUp).normalize();
+        Vec3 up = right.cross(toCam).normalize();
+
+        double c = Math.cos(rollRad);
+        double s = Math.sin(rollRad);
+        Vec3 rVec = right.scale(c).add(up.scale(s)).scale(halfSize);
+        Vec3 uVec = up.scale(c).subtract(right.scale(s)).scale(halfSize);
+
+        Vec3 p0 = center.subtract(rVec).subtract(uVec);
+        Vec3 p1 = center.add(rVec).subtract(uVec);
+        Vec3 p2 = center.add(rVec).add(uVec);
+        Vec3 p3 = center.subtract(rVec).add(uVec);
+
+        quad(vc, mat, p0, p1, p2, p3, 0f, 0f, 1f, 1f, r(hex), g(hex), b(hex), alpha);
+    }
+
+    /**
+     * Объёмный 3D язык ревущего пламени (две перекрещенные плоскости с UV [0..1] от основания к острию).
+     * Предназначен для шейдера FIRE_VOLUMETRIC.
+     */
+    public static void drawFlameTongue(VertexConsumer vc, Matrix4f mat, Vec3 base, Vec3 dir,
+                                       double height, double halfWidth, double yawRad, int hex, float alpha) {
+        Vec3 axis = dir.normalize();
+        Vec3 ref = Math.abs(axis.y) > 0.94 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 u0 = axis.cross(ref).normalize();
+        Vec3 v0 = axis.cross(u0).normalize();
+
+        double c = Math.cos(yawRad);
+        double s = Math.sin(yawRad);
+        Vec3 side1 = u0.scale(c).add(v0.scale(s)).scale(halfWidth);
+        Vec3 side2 = v0.scale(c).subtract(u0.scale(s)).scale(halfWidth);
+
+        Vec3 top = base.add(axis.scale(height));
+        float cr = r(hex), cg = g(hex), cb = b(hex);
+
+        quad(vc, mat, base.subtract(side1), base.add(side1), top.add(side1), top.subtract(side1),
+                0f, 0f, 1f, 1f, cr, cg, cb, alpha);
+        quad(vc, mat, base.subtract(side2), base.add(side2), top.add(side2), top.subtract(side2),
+                0f, 0f, 1f, 1f, cr, cg, cb, alpha);
+    }
+
+    /**
+     * Объёмная стена пламени по окружности (для FIRE_VOLUMETRIC).
+     */
+    public static void drawFlameWallRing(VertexConsumer vc, Matrix4f mat, Vec3 center,
+                                         double bottomR, double topR, double height,
+                                         int segments, double rotRad, int hex, float alpha) {
+        float cr = r(hex), cg = g(hex), cb = b(hex);
+        for (int i = 0; i < segments; i++) {
+            double a0 = rotRad + (2.0 * Math.PI * i) / segments;
+            double a1 = rotRad + (2.0 * Math.PI * (i + 1)) / segments;
+            Vec3 b0 = center.add(Math.cos(a0) * bottomR, 0, Math.sin(a0) * bottomR);
+            Vec3 b1 = center.add(Math.cos(a1) * bottomR, 0, Math.sin(a1) * bottomR);
+            Vec3 t1 = center.add(Math.cos(a1) * topR, height, Math.sin(a1) * topR);
+            Vec3 t0 = center.add(Math.cos(a0) * topR, height, Math.sin(a0) * topR);
+
+            // Каждый сегмент — полноценный язык огня (UV.x 0..1, UV.y 0..1 от земли вверх)
+            quad(vc, mat, b0, b1, t1, t0, 0f, 0f, 1f, 1f, cr, cg, cb, alpha);
+        }
+    }
+
+    /**
+     * Угловатый 3D каменный валун/обломок (двойная пирамида / октаэдр) для STONE_SOLID.
+     */
+    public static void drawRockBoulder(VertexConsumer vc, Matrix4f mat, Vec3 center, Vec3 axisDir,
+                                       double radius, int hex, float alpha) {
+        Vec3 axis = axisDir.normalize();
+        Vec3 ref = Math.abs(axis.y) > 0.92 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 uAxis = axis.cross(ref).normalize();
+        Vec3 vAxis = axis.cross(uAxis).normalize();
+
+        Vec3 top = center.add(axis.scale(radius * 1.25));
+        Vec3 bottom = center.subtract(axis.scale(radius * 0.95));
+        float cr = r(hex), cg = g(hex), cb = b(hex);
+
+        int sides = 5;
+        for (int i = 0; i < sides; i++) {
+            double a0 = (2.0 * Math.PI * i) / sides;
+            double a1 = (2.0 * Math.PI * (i + 1)) / sides;
+            double r0 = radius * (i % 2 == 0 ? 1.05 : 0.85);
+            double r1 = radius * ((i + 1) % 2 == 0 ? 1.05 : 0.85);
+
+            Vec3 m0 = center.add(uAxis.scale(Math.cos(a0) * r0)).add(vAxis.scale(Math.sin(a0) * r0));
+            Vec3 m1 = center.add(uAxis.scale(Math.cos(a1) * r1)).add(vAxis.scale(Math.sin(a1) * r1));
+
+            quad(vc, mat, m0, m1, top, top, 0f, 0.4f, 1f, 1f, cr, cg, cb, alpha);
+            quad(vc, mat, m1, m0, bottom, bottom, 0f, 0.0f, 1f, 0.4f, cr, cg, cb, alpha);
+        }
+    }
 }

@@ -35,6 +35,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public class ClassGameEvents {
@@ -42,6 +43,11 @@ public class ClassGameEvents {
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
         IceFreezeManager.tick(event.getServer());
+    }
+
+    @SubscribeEvent
+    public void onServerStopping(ServerStoppingEvent event) {
+        IceFreezeManager.thawAllSilently();
     }
 
     @SubscribeEvent

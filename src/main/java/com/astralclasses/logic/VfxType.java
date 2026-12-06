@@ -11,7 +11,8 @@ public enum VfxType {
     CELESTIAL_BEAM,
     ENERGY_DOME,
     SLASH_ARC,
-    ENERGY_STREAM;
+    ENERGY_STREAM,
+    WIND_VORTEX;
 
     public static VfxType byId(int ordinal) {
         VfxType[] values = values();
