@@ -6,7 +6,9 @@ import com.astralclasses.data.RpgArchetype;
 import com.astralclasses.data.RpgClass;
 import com.astralclasses.logic.ClassAbilityHandler;
 import com.astralclasses.logic.ClassAttributeManager;
+import com.astralclasses.logic.IceFreezeManager;
 import com.astralclasses.logic.SpellVfxHelper;
+import com.astralclasses.logic.VfxType;
 import com.astralclasses.network.ModNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -33,8 +35,14 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public class ClassGameEvents {
+
+    @SubscribeEvent
+    public void onServerTick(ServerTickEvent.Post event) {
+        IceFreezeManager.tick(event.getServer());
+    }
 
     @SubscribeEvent
     public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
@@ -66,6 +74,10 @@ public class ClassGameEvents {
     @SubscribeEvent
     public void onMobKilled(LivingDeathEvent event) {
         LivingEntity victim = event.getEntity();
+        if (victim.level() instanceof ServerLevel serverLevel && IceFreezeManager.isFrozen(victim)) {
+            IceFreezeManager.shatterNow(victim, serverLevel);
+        }
+
         if (!(victim instanceof Enemy)) {
             return;
         }
@@ -84,8 +96,8 @@ public class ClassGameEvents {
         if (gainedLevels > 0) {
             int newLevel = data.getClassLevel();
             killer.level().playSound(null, killer.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.1f);
-            SpellVfxHelper.risingHelix(killer.serverLevel(), killer.position(), 1.1, 2.3, 28,
-                    SpellVfxHelper.dust(data.getRpgClass().getColor(), 1.4f), ParticleTypes.END_ROD);
+            ModNetworking.spawnVfx(killer, VfxType.ARCANE_MANDALA, killer.position(), killer.position(),
+                    data.getRpgClass().getColor(), 0xFFFFFF, 2.8f, 32);
 
             killer.sendSystemMessage(
                     Component.translatable("msg.astralclasses.class_level_up", newLevel, data.getSkillPoints())
@@ -105,7 +117,6 @@ public class ClassGameEvents {
     }
 
     private int calculateMobClassXp(LivingEntity victim) {
-        // Маленькие слизни и магма-кубы дают копейки опыта, чтобы фарм слизи не ломал прогрессию
         if (victim instanceof Slime slime) {
             int size = slime.getSize();
             if (size <= 1) return 2;
@@ -114,10 +125,10 @@ public class ClassGameEvents {
         }
         float maxHp = victim.getMaxHealth();
         if (maxHp >= 150.0f) {
-            return 320; // Боссы (Дракон, Визер, Хранитель)
+            return 320;
         }
         if (maxHp >= 80.0f) {
-            return 120; // Мини-боссы (Древний страж, Разоритель)
+            return 120;
         }
         return Math.max(5, Math.min(85, Math.round(maxHp * 0.9f)));
     }
@@ -151,7 +162,6 @@ public class ClassGameEvents {
             dirty = true;
         }
 
-        // Раз в секунду: восстановление маны и пассивные эффекты
         if (player.tickCount % 20 == 0) {
             float maxMana = data.getMaxMana();
             if (maxMana > 0 && data.getMana() < maxMana) {
@@ -177,7 +187,6 @@ public class ClassGameEvents {
                 dirty = true;
             }
 
-            // Подражатель духу сумерек: ночное зрение в темноте
             if (data.getArchetype() == RpgArchetype.TWILIGHT_MIMIC) {
                 int light = player.level().getMaxLocalRawBrightness(player.blockPosition());
                 if (light <= 7) {
@@ -185,7 +194,6 @@ public class ClassGameEvents {
                 }
             }
 
-            // Хранитель Барьера: пассивный восстанавливаемый магический щит
             if (data.getArchetype() == RpgArchetype.BARRIER_WARDEN) {
                 int aegisRank = data.getSkillRank("warden_aegis");
                 int interval = Math.max(120, 240 - aegisRank * 30);
@@ -212,7 +220,6 @@ public class ClassGameEvents {
             PlayerClassData data = attacker.getData(ModAttachments.PLAYER_CLASS_DATA);
             float damage = event.getNewDamage();
 
-            // Воин: мечи, криты, луки
             if (data.getRpgClass() == RpgClass.WARRIOR) {
                 if (source.getDirectEntity() instanceof AbstractArrow) {
                     float mult = (data.getArchetype() == RpgArchetype.MYSTIC_ARCHER) ? 1.35f : 1.20f;
@@ -227,7 +234,6 @@ public class ClassGameEvents {
                     damage *= (1.20f + data.getSkillRank("war_blade") * 0.10f);
                 }
 
-                // Смертельный выпад: бонус к критическим ударам в прыжке
                 int critRank = data.getSkillRank("war_crit");
                 if (critRank > 0 && source.getDirectEntity() == attacker
                         && attacker.fallDistance > 0.0f && !attacker.onGround()) {
@@ -235,7 +241,6 @@ public class ClassGameEvents {
                 }
             }
 
-            // Варвар: вампиризм в Ярости
             if (data.getRpgClass() == RpgClass.BARBARIAN && data.isRaging()) {
                 int leechRank = data.getSkillRank("barb_lifesteal");
                 if (leechRank > 0 && source.getDirectEntity() == attacker) {
@@ -243,11 +248,14 @@ public class ClassGameEvents {
                 }
             }
 
-            // Громобой: шанс молнии при ударе
+            // Громобой: процедурная фрактальная молния + разряд при ударе
             if (data.getArchetype() == RpgArchetype.STORMCALLER && source.getDirectEntity() == attacker) {
                 float chance = 0.25f + data.getSkillRank("storm_chance") * 0.10f;
                 if (attacker.getRandom().nextFloat() < chance) {
                     ServerLevel level = attacker.serverLevel();
+                    ModNetworking.spawnVfx(victim, VfxType.LIGHTNING_BOLT,
+                            victim.position().add(0, 14.0, 0), victim.position().add(0, 0.6, 0),
+                            0x38BDF8, 0xFFFFFF, 1.7f, 18);
                     LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
                     if (bolt != null) {
                         bolt.moveTo(victim.position());
@@ -257,7 +265,6 @@ public class ClassGameEvents {
                 }
             }
 
-            // Звездник: ночные/дневные бонусы, вампиризм сумерек, стойки затмения
             if (data.getRpgClass() == RpgClass.STARCALLER) {
                 int skyRank = data.getSkillRank("star_sky");
                 if (ClassAbilityHandler.isNightUnderSky(attacker)) {
@@ -280,6 +287,11 @@ public class ClassGameEvents {
                 }
             }
 
+            // Ледяной раскол (Shatter): сильный удар по замороженному в кристалле врагу разбивает лёд с бонусным уроном!
+            if (IceFreezeManager.isFrozen(victim) && !source.is(DamageTypeTags.IS_FREEZING)) {
+                damage = IceFreezeManager.tryTriggerShatter(victim, damage);
+            }
+
             event.setNewDamage(damage);
         }
 
@@ -287,18 +299,15 @@ public class ClassGameEvents {
         if (victim instanceof ServerPlayer defender) {
             PlayerClassData data = defender.getData(ModAttachments.PLAYER_CLASS_DATA);
 
-            // Иммунитет Громобоя к молниям
             if (data.getArchetype() == RpgArchetype.STORMCALLER && source.is(DamageTypeTags.IS_LIGHTNING)) {
                 event.setNewDamage(0.0f);
                 return;
             }
 
-            // Снижение урона в Ярости Варвара
             if (data.getRpgClass() == RpgClass.BARBARIAN && data.isRaging()) {
                 event.setNewDamage(event.getNewDamage() * 0.80f);
             }
 
-            // Эфирный покров Волшебника: часть урона поглощается маной
             int shieldRank = data.getSkillRank("wiz_shield");
             if (shieldRank > 0 && event.getNewDamage() > 0.5f && data.getMana() > 5.0f) {
                 float absorbPct = shieldRank * 0.12f;
@@ -311,7 +320,6 @@ public class ClassGameEvents {
                 }
             }
 
-            // Ткач Затмений (Лунная стойка) замедляет атакующих
             if (data.getArchetype() == RpgArchetype.ECLIPSE_WEAVER && !data.isEclipseSolarStance()) {
                 if (source.getEntity() instanceof LivingEntity attacker) {
                     attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));

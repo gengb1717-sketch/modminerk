@@ -6,7 +6,6 @@ import com.astralclasses.data.RpgAbility;
 import com.astralclasses.data.RpgArchetype;
 import com.astralclasses.network.ModNetworking;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -63,7 +62,6 @@ public class ClassAbilityHandler {
             return;
         }
 
-        // Mana cost check with Metamage efficiency reduction
         float manaCost = ability.getManaCost();
         if (manaCost > 0) {
             float efficiency = Math.max(0.6f, 1.0f - data.getSkillRank("meta_eff") * 0.10f);
@@ -129,22 +127,21 @@ public class ClassAbilityHandler {
     // ==================== WARRIOR ====================
 
     private static void activateWarriorSurge(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 140, 0));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 140, 1));
-        SpellVfxHelper.risingHelix(level, player.position(), 1.1, 2.2, 24,
-                SpellVfxHelper.dust(0xE05A47, 1.4f), ParticleTypes.CRIT);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0xE05A47, 0xFFD166, 2.4f, 24);
         playSoundAndNotify(player, SoundEvents.PLAYER_ATTACK_CRIT, "Боевой натиск");
     }
 
     private static void activateSamuraiSpirit(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 180, 2));
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 140, 1));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 140, 1));
-        SpellVfxHelper.risingHelix(level, player.position(), 1.2, 2.4, 30,
-                SpellVfxHelper.dust(0xFF4757, 1.5f), SpellVfxHelper.dust(0xFFD700, 1.2f));
-        SpellVfxHelper.ring(level, player.position().add(0, 1.0, 0), 2.2, 24, ParticleTypes.SWEEP_ATTACK);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0xFF4757, 0xFFE66D, 3.0f, 30);
+        ModNetworking.spawnVfx(player, VfxType.SLASH_ARC, player.position().add(0, 1.1, 0),
+                player.position().add(player.getLookAngle().scale(4.0)), 0xFF3355, 0xFFFFFF, 3.4f, 16);
         playSoundAndNotify(player, SoundEvents.PLAYER_ATTACK_SWEEP, "Боевой дух");
     }
 
@@ -152,16 +149,14 @@ public class ClassAbilityHandler {
         ServerLevel level = player.serverLevel();
         Vec3 start = player.position().add(0, 1.0, 0);
         Vec3 look = player.getLookAngle().multiply(1.0, 0.25, 1.0).normalize();
-        Vec3 dash = look.scale(1.85).add(0, 0.22, 0);
-        player.setDeltaMovement(dash);
+        player.setDeltaMovement(look.scale(1.85).add(0, 0.22, 0));
         player.hurtMarked = true;
 
         float dmg = 9.0f + data.getSkillRank("samurai_focus") * 2.5f + data.getSkillRank("war_blade") * 1.5f;
-        Vec3 end = start.add(look.scale(7.0));
-        SpellVfxHelper.energyBeam(level, start, end, 28,
-                SpellVfxHelper.dust(0xFF3355, 1.7f), ParticleTypes.SWEEP_ATTACK, 0.25);
-        SpellVfxHelper.energyBeam(level, start.add(0, 0.35, 0), end.add(0, 0.35, 0), 24,
-                SpellVfxHelper.dust(0xFFFFFF, 1.2f), ParticleTypes.CRIT, 0.15);
+        Vec3 end = start.add(look.scale(7.2));
+
+        ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM, start, end, 0xFF2E63, 0xFFFFFF, 1.4f, 18);
+        ModNetworking.spawnVfx(player, VfxType.SLASH_ARC, start.add(look.scale(2.2)), end, 0xFF3355, 0xFFE6E6, 4.2f, 16);
 
         AABB pathBox = new AABB(start, end).inflate(2.2);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, pathBox,
@@ -173,14 +168,14 @@ public class ClassAbilityHandler {
     }
 
     private static void activateMysticSight(ServerPlayer player, PlayerClassData data) {
-        ServerLevel level = player.serverLevel();
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 160, 1));
-        double radius = 18.0;
-        SpellVfxHelper.arcaneMandala(level, player.position(), 2.8, 0x38BDF8, 0xBAE6FD);
-        for (LivingEntity target : getNearbyHostiles(player, radius)) {
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0x38BDF8, 0xE0F2FE, 3.8f, 34);
+        for (LivingEntity target : getNearbyHostiles(player, 18.0)) {
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 240, 0));
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 1 + data.getSkillRank("archer_pierce") / 2));
-            SpellVfxHelper.ring(level, target.position().add(0, 1.0, 0), 0.9, 14, SpellVfxHelper.dust(0x38BDF8, 1.3f));
+            ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM, player.position().add(0, 1.4, 0),
+                    target.position().add(0, 1.0, 0), 0x38BDF8, 0xFFFFFF, 0.7f, 16);
         }
         playSoundAndNotify(player, SoundEvents.AMETHYST_BLOCK_CHIME, "Мистический прицел");
     }
@@ -197,28 +192,27 @@ public class ClassAbilityHandler {
             arrow.shootFromRotation(player, player.getXRot(), player.getYRot() + yawOffset, 0.0f, 3.0f, 0.4f);
             level.addFreshEntity(arrow);
         }
-        Vec3 front = player.getEyePosition().add(player.getLookAngle().scale(1.5));
-        SpellVfxHelper.ring(level, front, 1.2, 22, SpellVfxHelper.dust(0x38BDF8, 1.4f));
-        level.sendParticles(ParticleTypes.END_ROD, front.x, front.y, front.z, 18, 0.5, 0.3, 0.5, 0.08);
+        ModNetworking.spawnVfx(player, VfxType.SLASH_ARC, player.getEyePosition(),
+                player.getEyePosition().add(player.getLookAngle().scale(4.0)), 0x38BDF8, 0xFFFFFF, 2.6f, 14);
         playSoundAndNotify(player, SoundEvents.ARROW_SHOOT, "Мистический залп");
     }
 
     private static void activateBladeStance(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 160, 1));
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 160, 1));
-        SpellVfxHelper.sphereDome(level, player.position().add(0, 1.0, 0), 1.8, 45,
-                SpellVfxHelper.dust(0xE2B857, 1.3f), ParticleTypes.CRIT);
+        ModNetworking.spawnVfx(player, VfxType.ENERGY_DOME, player.position(), player.position(),
+                0xE2B857, 0xFFF3B0, 2.4f, 30);
         playSoundAndNotify(player, SoundEvents.SHIELD_BLOCK, "Стойка дуэлянта");
     }
 
     private static void activateBladeWhirlwind(ServerPlayer player, PlayerClassData data) {
-        ServerLevel level = player.serverLevel();
-        double radius = 4.8;
+        double radius = 5.0;
         float dmg = 9.5f + data.getSkillRank("war_blade") * 1.5f;
-        SpellVfxHelper.expandingRings(level, player.position().add(0, 0.9, 0), radius, 3,
-                SpellVfxHelper.dust(0xF59E0B, 1.6f), ParticleTypes.SWEEP_ATTACK);
-        SpellVfxHelper.ring(level, player.position().add(0, 1.1, 0), radius * 0.8, 28, ParticleTypes.CRIT);
+        Vec3 c = player.position().add(0, 1.0, 0);
+        ModNetworking.spawnVfx(player, VfxType.SLASH_ARC, c, c.add(player.getLookAngle().scale(3.0)),
+                0xF59E0B, 0xFEF08A, (float) radius, 18);
+        ModNetworking.spawnVfx(player, VfxType.SLASH_ARC, c.add(0, 0.2, 0), c.subtract(player.getLookAngle().scale(3.0)),
+                0xFBBF24, 0xFFFFFF, (float) radius, 18);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().playerAttack(player), dmg);
@@ -242,10 +236,8 @@ public class ClassAbilityHandler {
         ClassAttributeManager.applyAttributes(player);
 
         if (data.getArchetype() == RpgArchetype.GIANT) {
-            SpellVfxHelper.expandingRings(level, player.position(), 5.5, 4,
-                    SpellVfxHelper.dust(0xC96A3B, 1.9f), ParticleTypes.CLOUD);
-            SpellVfxHelper.risingHelix(level, player.position(), 1.6, 3.2, 36,
-                    SpellVfxHelper.dust(0xEA580C, 1.7f), ParticleTypes.FLAME);
+            ModNetworking.spawnVfx(player, VfxType.EARTH_SLAM, player.position(), player.position(),
+                    0xEA580C, 0xFDBA74, 6.0f, 28);
             for (LivingEntity target : getNearbyHostiles(player, 5.5)) {
                 target.hurt(player.damageSources().playerAttack(player), 5.0f + data.getSkillRank("giant_might") * 1.5f);
                 pushAway(player, target, 1.4, 0.45);
@@ -253,55 +245,61 @@ public class ClassAbilityHandler {
             playSoundAndNotify(player, SoundEvents.IRON_GOLEM_REPAIR, "Гнев Великана");
         } else if (data.getArchetype() == RpgArchetype.STORMCALLER) {
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, duration, 0));
-            SpellVfxHelper.expandingRings(level, player.position(), 6.0, 3,
-                    SpellVfxHelper.dust(0x38BDF8, 1.7f), ParticleTypes.ELECTRIC_SPARK);
+            ModNetworking.spawnVfx(player, VfxType.LIGHTNING_STORM_RING, player.position(), player.position(),
+                    0x38BDF8, 0xFFFFFF, 7.5f, 26);
             int struck = 0;
             for (LivingEntity target : getNearbyHostiles(player, 9.5)) {
                 if (struck >= 4) break;
+                ModNetworking.spawnVfx(player, VfxType.LIGHTNING_BOLT,
+                        target.position().add(0, 14.0, 0), target.position().add(0, 0.5, 0),
+                        0x38BDF8, 0xFFFFFF, 1.8f, 18);
                 summonLightning(level, player, target.position());
                 struck++;
             }
             playSoundAndNotify(player, SoundEvents.LIGHTNING_BOLT_THUNDER, "Грозовая Ярость");
         } else {
-            SpellVfxHelper.risingHelix(level, player.position(), 1.3, 2.5, 28,
-                    SpellVfxHelper.dust(0xD9480F, 1.6f), ParticleTypes.FLAME);
+            ModNetworking.spawnVfx(player, VfxType.FLAME_NOVA, player.position(), player.position(),
+                    0xDC2626, 0xF97316, 4.2f, 24);
             playSoundAndNotify(player, SoundEvents.RAVAGER_ROAR, "Ярость");
         }
     }
 
     private static void activateGiantSlamHill(ServerPlayer player, PlayerClassData data) {
-        ServerLevel level = player.serverLevel();
-        double radius = 6.5 + data.getSkillRank("giant_size") * 1.0;
+        double radius = 6.8 + data.getSkillRank("giant_size") * 1.0;
         float dmg = 9.0f + data.getSkillRank("giant_might") * 2.5f + (data.isRaging() ? 3.5f : 0f);
 
-        SpellVfxHelper.expandingRings(level, player.position(), radius, 4,
-                SpellVfxHelper.dust(0xA16207, 2.0f), ParticleTypes.CLOUD);
-        SpellVfxHelper.ring(level, player.position().add(0, 0.4, 0), radius, 40, ParticleTypes.CRIT);
-        level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.5, player.getZ(), 5, 1.5, 0.3, 1.5, 0);
+        ModNetworking.spawnVfx(player, VfxType.EARTH_SLAM, player.position(), player.position(),
+                0xC98A4B, 0xFDE047, (float) radius, 32);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().playerAttack(player), dmg);
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 3));
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
-            pushAway(player, target, 1.3, 0.75);
+            pushAway(player, target, 1.35, 0.80);
         }
         playSoundAndNotify(player, SoundEvents.RAVAGER_ROAR, "Удар Холмового Великана");
     }
 
     private static void activateGiantSlamStorm(ServerPlayer player, PlayerClassData data) {
         ServerLevel level = player.serverLevel();
-        double radius = 7.5 + data.getSkillRank("giant_size") * 1.0;
+        double radius = 7.8 + data.getSkillRank("giant_size") * 1.0;
         float dmg = 8.5f + data.getSkillRank("giant_might") * 2.0f + (data.isRaging() ? 3.0f : 0f);
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.75, 0x38BDF8, 0xE0F2FE);
-        SpellVfxHelper.expandingRings(level, player.position(), radius, 3,
-                ParticleTypes.ELECTRIC_SPARK, SpellVfxHelper.dust(0x0284C7, 1.8f));
+        // Процедурная грозовая буря с 7 ветвящимися дугами молний + удары с неба по врагам!
+        ModNetworking.spawnVfx(player, VfxType.LIGHTNING_STORM_RING, player.position(), player.position(),
+                0x38BDF8, 0xE0F2FE, (float) radius, 30);
 
         int struck = 0;
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), dmg);
             pushAway(player, target, 1.0, 0.4);
+            ModNetworking.spawnVfx(player, VfxType.LIGHTNING_BOLT,
+                    player.position().add(0, 1.4, 0), target.position().add(0, 1.0, 0),
+                    0x60A5FA, 0xFFFFFF, 1.5f, 18);
             if (struck < 5) {
+                ModNetworking.spawnVfx(player, VfxType.LIGHTNING_BOLT,
+                        target.position().add(0, 15.0, 0), target.position().add(0, 0.4, 0),
+                        0x38BDF8, 0xFFFFFF, 2.0f, 20);
                 summonLightning(level, player, target.position());
                 struck++;
             }
@@ -310,14 +308,11 @@ public class ClassAbilityHandler {
     }
 
     private static void activateGiantSlamFire(ServerPlayer player, PlayerClassData data) {
-        ServerLevel level = player.serverLevel();
-        double radius = 7.0 + data.getSkillRank("giant_size") * 1.0;
+        double radius = 7.2 + data.getSkillRank("giant_size") * 1.0;
         float dmg = 10.0f + data.getSkillRank("giant_might") * 2.5f + (data.isRaging() ? 3.0f : 0f);
 
-        SpellVfxHelper.expandingRings(level, player.position(), radius, 4,
-                ParticleTypes.FLAME, SpellVfxHelper.dust(0xFF5722, 2.0f));
-        SpellVfxHelper.ring(level, player.position().add(0, 0.3, 0), radius * 0.6, 30, ParticleTypes.LAVA);
-        level.sendParticles(ParticleTypes.FLASH, player.getX(), player.getY() + 0.8, player.getZ(), 1, 0, 0, 0, 0);
+        ModNetworking.spawnVfx(player, VfxType.FLAME_NOVA, player.position(), player.position(),
+                0xFF5722, 0xFDE047, (float) radius, 32);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().onFire(), dmg);
@@ -328,19 +323,18 @@ public class ClassAbilityHandler {
     }
 
     private static void activateGiantSlamFrost(ServerPlayer player, PlayerClassData data) {
-        ServerLevel level = player.serverLevel();
-        double radius = 7.5 + data.getSkillRank("giant_size") * 1.0;
+        double radius = 7.8 + data.getSkillRank("giant_size") * 1.0;
         float dmg = 8.5f + data.getSkillRank("giant_might") * 2.0f + (data.isRaging() ? 3.0f : 0f);
+        int freezeTicks = 90 + data.getSkillRank("giant_size") * 15; // 4.5 - 6.75 сек в 3D ледяной глыбе!
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.7, 0x67E8F9, 0xECFEFF);
-        SpellVfxHelper.expandingRings(level, player.position(), radius, 4,
-                ParticleTypes.SNOWFLAKE, SpellVfxHelper.dust(0x22D3EE, 1.8f));
+        // 3D ледяные шипы, вырывающиеся из земли + ледяная мандала
+        ModNetworking.spawnVfx(player, VfxType.FROST_NOVA, player.position(), player.position(),
+                0x67E8F9, 0xECFEFF, (float) radius, 44);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().freeze(), dmg);
-            target.setTicksFrozen(220);
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 3));
-            pushAway(player, target, 0.7, 0.3);
+            // НАСТОЯЩАЯ ЗАМОРОЗКА В 3D ЛЕДЯНОМ КРИСТАЛЛЕ!
+            IceFreezeManager.freezeEntity(target, freezeTicks);
         }
         playSoundAndNotify(player, SoundEvents.PLAYER_HURT_FREEZE, "Удар Морозного Великана");
     }
@@ -352,11 +346,11 @@ public class ClassAbilityHandler {
         player.setDeltaMovement(look.scale(1.65).add(0, 0.55, 0));
         player.hurtMarked = true;
 
-        Vec3 targetArea = start.add(look.scale(5.5));
-        SpellVfxHelper.energyBeam(level, start, targetArea, 24,
-                SpellVfxHelper.dust(0x38BDF8, 1.7f), ParticleTypes.ELECTRIC_SPARK, 0.45);
-        SpellVfxHelper.expandingRings(level, targetArea, 4.5, 3,
-                ParticleTypes.ELECTRIC_SPARK, SpellVfxHelper.dust(0x93C5FD, 1.5f));
+        Vec3 targetArea = start.add(look.scale(6.0));
+        ModNetworking.spawnVfx(player, VfxType.LIGHTNING_BOLT, start, targetArea,
+                0x38BDF8, 0xFFFFFF, 2.0f, 20);
+        ModNetworking.spawnVfx(player, VfxType.LIGHTNING_STORM_RING, targetArea.subtract(0, 0.8, 0), targetArea,
+                0x60A5FA, 0xE0F2FE, 5.2f, 24);
 
         float dmg = 8.5f + data.getSkillRank("storm_speed") * 2.0f;
         AABB box = new AABB(start, targetArea).inflate(3.0);
@@ -373,26 +367,23 @@ public class ClassAbilityHandler {
     }
 
     private static void activateRunicTotem(ServerPlayer player, PlayerClassData data) {
-        ServerLevel level = player.serverLevel();
         int ward = data.getSkillRank("shaman_ward");
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 180 + ward * 40, 1));
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 260, 1 + ward / 2));
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 300, 0));
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), 3.6, 0x4ADE80, 0xBBF7D0);
-        SpellVfxHelper.risingHelix(level, player.position(), 1.3, 2.8, 32,
-                ParticleTypes.TOTEM_OF_UNDYING, SpellVfxHelper.dust(0x22C55E, 1.4f));
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0x4ADE80, 0xDCFCE7, 4.2f, 44);
         playSoundAndNotify(player, SoundEvents.BEACON_ACTIVATE, "Рунный тотем");
     }
 
     private static void activateRunicBurst(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
-        double radius = 6.0;
+        double radius = 6.2;
         float dmg = (9.5f + data.getSkillRank("shaman_mana") * 1.5f) * magicMult;
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 140, 1));
 
-        SpellVfxHelper.celestialBeam(level, player.position(), 10.0, 0x34D399, ParticleTypes.TOTEM_OF_UNDYING);
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.85, 0x10B981, 0xA7F3D0);
+        ModNetworking.spawnVfx(player, VfxType.CELESTIAL_BEAM, player.position(), player.position(),
+                0x34D399, 0xECFDF5, (float) radius * 0.75f, 34);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), dmg);
@@ -402,90 +393,76 @@ public class ClassAbilityHandler {
         playSoundAndNotify(player, SoundEvents.BEACON_POWER_SELECT, "Рунный взрыв");
     }
 
-    // ==================== WIZARD (КРАСОЧНАЯ 3D-МАГИЯ) ====================
+    // ==================== WIZARD (ПОТОКОВАЯ ШЕЙДЕРНАЯ 3D-МАГИЯ) ====================
 
     private static void activateWizardPulse(ServerPlayer player, float magicMult, float radiusMult) {
-        ServerLevel level = player.serverLevel();
-        double radius = 6.2 * radiusMult;
+        double radius = 6.4 * radiusMult;
         float dmg = 7.5f * magicMult;
 
-        // Многослойная арканная мандала + расширяющиеся рунические кольца + вспышка
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.72, 0x3B82F6, 0xC4B5FD);
-        SpellVfxHelper.expandingRings(level, player.position().add(0, 0.6, 0), radius, 4,
-                SpellVfxHelper.dust(0x60A5FA, 1.7f), ParticleTypes.END_ROD);
-        SpellVfxHelper.risingHelix(level, player.position(), 1.1, 2.4, 28,
-                SpellVfxHelper.dust(0x818CF8, 1.4f), ParticleTypes.ENCHANT);
-        level.sendParticles(ParticleTypes.FLASH, player.getX(), player.getY() + 1.0, player.getZ(), 1, 0, 0, 0, 0);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0x3B82F6, 0xC4B5FD, (float) radius * 0.8f, 34);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), dmg);
             pushAway(player, target, 1.3, 0.4);
-            SpellVfxHelper.energyBeam(level, player.position().add(0, 1.2, 0), target.position().add(0, 1.0, 0),
-                    14, SpellVfxHelper.dust(0x60A5FA, 1.3f), ParticleTypes.END_ROD, 0.2);
+            ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM,
+                    player.position().add(0, 1.3, 0), target.position().add(0, 1.0, 0),
+                    0x60A5FA, 0xFFFFFF, 1.1f, 18);
         }
         playSoundAndNotify(player, SoundEvents.EVOKER_CAST_SPELL, "Арканный всплеск");
     }
 
     private static void activateArchivistResonance(ServerPlayer player, PlayerClassData data, float magicMult, float radiusMult) {
-        ServerLevel level = player.serverLevel();
         data.addMana(data.getMaxMana() * 0.50f);
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 160, 0));
         player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0));
 
-        double radius = 7.5 * radiusMult;
+        double radius = 7.8 * radiusMult;
         float dmg = 9.0f * magicMult;
 
-        // Огромная двойная мандала Архивариуса + восходящие потоки рун
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.78, 0x6366F1, 0x93C5FD);
-        SpellVfxHelper.arcaneMandala(level, player.position().add(0, 1.8, 0), 2.4, 0xA5B4FC, 0xE0E7FF);
-        SpellVfxHelper.risingHelix(level, player.position(), 1.6, 3.6, 44,
-                ParticleTypes.ENCHANT, SpellVfxHelper.dust(0x818CF8, 1.6f));
-        level.sendParticles(ParticleTypes.FLASH, player.getX(), player.getY() + 1.4, player.getZ(), 1, 0, 0, 0, 0);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0x6366F1, 0xA5B4FC, (float) radius * 0.85f, 44);
+        ModNetworking.spawnVfx(player, VfxType.CELESTIAL_BEAM, player.position(), player.position(),
+                0x818CF8, 0xE0E7FF, 3.6f, 30);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), dmg);
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 160, 0));
-            SpellVfxHelper.energyBeam(level, player.position().add(0, 1.8, 0), target.position().add(0, 1.0, 0),
-                    16, SpellVfxHelper.dust(0x818CF8, 1.4f), ParticleTypes.END_ROD, 0.25);
+            ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM,
+                    player.position().add(0, 1.8, 0), target.position().add(0, 1.0, 0),
+                    0x818CF8, 0xFFFFFF, 1.2f, 20);
         }
         playSoundAndNotify(player, SoundEvents.ENCHANTMENT_TABLE_USE, "Арканный резонанс");
     }
 
     private static void activateMetamageSupernova(ServerPlayer player, float magicMult, float radiusMult) {
-        ServerLevel level = player.serverLevel();
-        double radius = 9.0 * radiusMult;
+        double radius = 9.2 * radiusMult;
         float dmg = 14.0f * magicMult;
 
-        // Разрушительная Сверхновая: мандала, 3D-взрыв, драконьи волны и лучи во всех врагов
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.65, 0xEC4899, 0xFDE047);
-        SpellVfxHelper.sphereDome(level, player.position().add(0, 1.2, 0), 3.2, 70,
-                SpellVfxHelper.dust(0xF472B6, 1.8f), ParticleTypes.DRAGON_BREATH);
-        SpellVfxHelper.expandingRings(level, player.position().add(0, 0.7, 0), radius, 5,
-                SpellVfxHelper.dust(0xEC4899, 2.0f), ParticleTypes.FIREWORK);
-        level.sendParticles(ParticleTypes.SONIC_BOOM, player.getX(), player.getY() + 1.2, player.getZ(), 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.FLASH, player.getX(), player.getY() + 1.2, player.getZ(), 1, 0, 0, 0, 0);
+        ModNetworking.spawnVfx(player, VfxType.ENERGY_DOME, player.position(), player.position(),
+                0xEC4899, 0xFDE047, (float) radius * 0.6f, 34);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0xF472B6, 0xFDE047, (float) radius * 0.85f, 40);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), dmg);
             pushAway(player, target, 1.65, 0.55);
-            SpellVfxHelper.energyBeam(level, player.position().add(0, 1.3, 0), target.position().add(0, 1.0, 0),
-                    20, SpellVfxHelper.dust(0xF472B6, 1.6f), ParticleTypes.FIREWORK, 0.35);
+            ModNetworking.spawnVfx(player, VfxType.LIGHTNING_BOLT,
+                    player.position().add(0, 1.3, 0), target.position().add(0, 1.0, 0),
+                    0xF472B6, 0xFFF0F6, 1.6f, 20);
         }
         playSoundAndNotify(player, SoundEvents.WARDEN_SONIC_BOOM, "Сверхновая Формула");
     }
 
     private static void activateBarrierDome(ServerPlayer player, PlayerClassData data, float magicMult, float radiusMult) {
-        ServerLevel level = player.serverLevel();
         int aegis = data.getSkillRank("warden_aegis");
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 320, 3 + aegis / 2));
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 140, 1));
 
-        double radius = 5.5 * radiusMult;
-        // 3D-купол из циановых частиц и рунического основания
-        SpellVfxHelper.sphereDome(level, player.position().add(0, 1.1, 0), 2.8, 95,
-                SpellVfxHelper.dust(0x22D3EE, 1.5f), ParticleTypes.SOUL_FIRE_FLAME);
-        SpellVfxHelper.arcaneMandala(level, player.position(), 3.4, 0x06B6D4, 0xA5F3FC);
-        level.sendParticles(ParticleTypes.FLASH, player.getX(), player.getY() + 1.2, player.getZ(), 1, 0, 0, 0, 0);
+        double radius = 5.6 * radiusMult;
+        // Настоящая 3D сфера с эффектом Френеля!
+        ModNetworking.spawnVfx(player, VfxType.ENERGY_DOME, player.position(), player.position(),
+                0x22D3EE, 0xCFFAFE, 3.2f, 48);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), 5.5f * magicMult);
@@ -497,19 +474,18 @@ public class ClassAbilityHandler {
     // ==================== STARCALLER (ДУХИ И ЗВЁЗДЫ) ====================
 
     private static void activateStarcallerCall(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
         boolean night = isNightUnderSky(player);
         float nightMult = night ? (1.35f + data.getSkillRank("star_sky") * 0.10f) : (1.0f + data.getSkillRank("star_sky") * 0.05f);
         float dmg = 6.5f * magicMult * nightMult;
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), 3.2, 0xA855F7, 0xFDE047);
-        List<LivingEntity> enemies = getNearbyHostiles(player, 12.0);
-        for (LivingEntity target : enemies) {
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0xA855F7, 0xFDE047, 3.6f, 34);
+        for (LivingEntity target : getNearbyHostiles(player, 12.0)) {
             target.hurt(player.damageSources().magic(), dmg);
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 180, 0));
-            SpellVfxHelper.energyBeam(level, player.position().add(0, 1.6, 0), target.position().add(0, 1.0, 0),
-                    18, SpellVfxHelper.dust(0xC084FC, 1.5f), ParticleTypes.END_ROD, 0.18);
-            SpellVfxHelper.ring(level, target.position().add(0, 0.3, 0), 1.0, 14, ParticleTypes.END_ROD);
+            ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM,
+                    player.position().add(0, 1.6, 0), target.position().add(0, 1.0, 0),
+                    0xC084FC, 0xFEF08A, 1.0f, 18);
         }
         playSoundAndNotify(player, SoundEvents.AMETHYST_BLOCK_CHIME, "Звёздный зов");
     }
@@ -520,10 +496,8 @@ public class ClassAbilityHandler {
         boolean night = isNightUnderSky(player);
         float dmg = (night ? 14.0f : 10.5f) * magicMult * (1.0f + data.getSkillRank("star_sky") * 0.08f);
 
-        // Огромный звёздный луч прямо с неба в точку взгляда!
-        SpellVfxHelper.celestialBeam(level, impact, 18.0, 0xFDE047, ParticleTypes.END_ROD);
-        SpellVfxHelper.arcaneMandala(level, impact, 4.2, 0xFACC15, 0xC084FC);
-        level.sendParticles(ParticleTypes.FIREWORK, impact.x, impact.y + 1.0, impact.z, 35, 1.2, 0.8, 1.2, 0.15);
+        ModNetworking.spawnVfx(player, VfxType.CELESTIAL_BEAM, impact, impact,
+                0xFACC15, 0xFFFFFF, 4.8f, 38);
 
         AABB box = new AABB(impact.x - 4.5, impact.y - 2.5, impact.z - 4.5, impact.x + 4.5, impact.y + 4.5, impact.z + 4.5);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box,
@@ -537,31 +511,27 @@ public class ClassAbilityHandler {
     }
 
     private static void activateTwilightVeil(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 180, 0));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 180, 1));
         player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 340, 0));
 
-        SpellVfxHelper.risingHelix(level, player.position(), 1.2, 2.5, 34,
-                SpellVfxHelper.dust(0x6D28D9, 1.6f), ParticleTypes.REVERSE_PORTAL);
-        SpellVfxHelper.ring(level, player.position().add(0, 0.2, 0), 2.2, 24, ParticleTypes.SCULK_SOUL);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0x6D28D9, 0xC084FC, 3.0f, 30);
         playSoundAndNotify(player, SoundEvents.ENDERMAN_TELEPORT, "Слияние с сумерками");
     }
 
     private static void activateTwilightStep(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
         Vec3 from = player.position().add(0, 1.0, 0);
         Vec3 dest = raycastPoint(player, 16.0);
 
-        SpellVfxHelper.ring(level, player.position().add(0, 0.3, 0), 1.6, 20, SpellVfxHelper.dust(0x7E22CE, 1.5f));
         player.teleportTo(dest.x, dest.y + 0.2, dest.z);
         player.fallDistance = 0.0f;
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 60, 0));
 
-        SpellVfxHelper.energyBeam(level, from, dest.add(0, 1.0, 0), 26,
-                SpellVfxHelper.dust(0x9333EA, 1.6f), ParticleTypes.PORTAL, 0.3);
-        SpellVfxHelper.expandingRings(level, dest, 3.8, 3,
-                SpellVfxHelper.dust(0xA855F7, 1.7f), ParticleTypes.SCULK_SOUL);
+        ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM, from, dest.add(0, 1.0, 0),
+                0x7E22CE, 0xE9D5FF, 1.5f, 20);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, dest, dest,
+                0x9333EA, 0xD8B4FE, 4.0f, 26);
 
         float dmg = 9.0f * magicMult;
         for (LivingEntity target : getNearbyHostiles(player, 4.2)) {
@@ -573,20 +543,19 @@ public class ClassAbilityHandler {
     }
 
     private static void activateTwilightNova(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
         double radius = 7.5;
         float dmg = 11.5f * magicMult;
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.8, 0x581C87, 0xC084FC);
-        SpellVfxHelper.expandingRings(level, player.position().add(0, 0.5, 0), radius, 4,
-                SpellVfxHelper.dust(0x7E22CE, 1.9f), ParticleTypes.SCULK_SOUL);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0x581C87, 0xC084FC, (float) radius * 0.85f, 40);
 
         float totalHeal = 0f;
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), dmg);
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 120, 1));
-            SpellVfxHelper.energyBeam(level, target.position().add(0, 1.0, 0), player.position().add(0, 1.2, 0),
-                    14, SpellVfxHelper.dust(0xA855F7, 1.4f), ParticleTypes.SOUL, 0.25);
+            ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM,
+                    target.position().add(0, 1.0, 0), player.position().add(0, 1.2, 0),
+                    0x9333EA, 0xF3E8FF, 1.1f, 20);
             totalHeal += 2.0f + data.getSkillRank("twilight_leech") * 0.7f;
         }
         if (totalHeal > 0) {
@@ -596,49 +565,48 @@ public class ClassAbilityHandler {
     }
 
     private static void activateHeraldBind(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
         double radius = 14.0;
         float dmg = 6.5f * magicMult;
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), 4.5, 0xFACC15, 0xFEF9C3);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0xFACC15, 0xFEF9C3, 5.0f, 40);
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().magic(), dmg);
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 4));
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 140, 1));
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 260, 0));
-            SpellVfxHelper.risingHelix(level, target.position(), 0.9, 2.2, 22,
-                    SpellVfxHelper.dust(0xFDE047, 1.5f), ParticleTypes.END_ROD);
-            SpellVfxHelper.energyBeam(level, player.position().add(0, 1.5, 0), target.position().add(0, 1.0, 0),
-                    16, SpellVfxHelper.dust(0xFEF08A, 1.2f), ParticleTypes.END_ROD, 0.1);
+            ModNetworking.spawnVfx(player, VfxType.ENERGY_STREAM,
+                    player.position().add(0, 1.5, 0), target.position().add(0, 1.0, 0),
+                    0xFDE047, 0xFFFFFF, 1.0f, 24);
         }
         playSoundAndNotify(player, SoundEvents.AMETHYST_BLOCK_CHIME, "Оковы Созвездия");
     }
 
     private static void activateHeraldStarfall(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
         boolean night = isNightUnderSky(player);
         float dmg = (night ? 14.5f : 10.5f) * magicMult;
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), 5.0, 0xFFD54F, 0xFFFFFF);
+        ModNetworking.spawnVfx(player, VfxType.ARCANE_MANDALA, player.position(), player.position(),
+                0xFFD54F, 0xFFFFFF, 5.2f, 40);
         List<LivingEntity> targets = getNearbyHostiles(player, 18.0);
         int struck = 0;
         for (LivingEntity target : targets) {
             if (struck >= 6) break;
-            SpellVfxHelper.celestialBeam(level, target.position(), 15.0, 0xFDE047, ParticleTypes.END_ROD);
+            ModNetworking.spawnVfx(player, VfxType.CELESTIAL_BEAM, target.position(), target.position(),
+                    0xFDE047, 0xFFFFFF, 3.2f, 34);
             target.hurt(player.damageSources().magic(), dmg);
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 220, 0));
             struck++;
         }
         if (struck == 0) {
-            // Even without enemies nearby, drop a dramatic starfall beam ahead for visual feedback
             Vec3 ahead = raycastPoint(player, 10.0);
-            SpellVfxHelper.celestialBeam(level, ahead, 15.0, 0xFDE047, ParticleTypes.END_ROD);
+            ModNetworking.spawnVfx(player, VfxType.CELESTIAL_BEAM, ahead, ahead,
+                    0xFDE047, 0xFFFFFF, 3.8f, 34);
         }
         playSoundAndNotify(player, SoundEvents.AMETHYST_CLUSTER_BREAK, "Звёздный дождь");
     }
 
     private static void activateEclipseStance(ServerPlayer player, PlayerClassData data) {
-        ServerLevel level = player.serverLevel();
         data.toggleEclipseStance();
         boolean solar = data.isEclipseSolarStance();
         int mastery = data.getSkillRank("eclipse_mastery");
@@ -646,29 +614,26 @@ public class ClassAbilityHandler {
         if (solar) {
             player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 240, 0));
             player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 160 + mastery * 30, mastery >= 2 ? 1 : 0));
-            SpellVfxHelper.arcaneMandala(level, player.position(), 3.2, 0xFF7043, 0xFDE047);
-            SpellVfxHelper.risingHelix(level, player.position(), 1.2, 2.5, 28, ParticleTypes.FLAME, SpellVfxHelper.dust(0xFB923C, 1.5f));
+            ModNetworking.spawnVfx(player, VfxType.FLAME_NOVA, player.position(), player.position(),
+                    0xFF7043, 0xFDE047, 3.6f, 26);
             player.displayClientMessage(Component.translatable("msg.astralclasses.stance_solar").withStyle(ChatFormatting.GOLD), true);
         } else {
             player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 180 + mastery * 30, mastery >= 2 ? 1 : 0));
             player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 220, 1 + mastery / 2));
-            SpellVfxHelper.arcaneMandala(level, player.position(), 3.2, 0x38BDF8, 0xE0F2FE);
-            SpellVfxHelper.risingHelix(level, player.position(), 1.2, 2.5, 28, ParticleTypes.SNOWFLAKE, SpellVfxHelper.dust(0x7DD3FC, 1.5f));
+            ModNetworking.spawnVfx(player, VfxType.ENERGY_DOME, player.position(), player.position(),
+                    0x38BDF8, 0xE0F2FE, 2.8f, 28);
             player.displayClientMessage(Component.translatable("msg.astralclasses.stance_lunar").withStyle(ChatFormatting.AQUA), true);
         }
         player.level().playSound(null, player.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.9f, solar ? 1.25f : 0.7f);
     }
 
     private static void activateEclipseFlare(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
-        double radius = 7.5;
+        double radius = 7.6;
         float masteryMult = 1.0f + data.getSkillRank("eclipse_mastery") * 0.15f;
         float dmg = 11.5f * magicMult * masteryMult;
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.72, 0xFF5722, 0xFDE047);
-        SpellVfxHelper.expandingRings(level, player.position().add(0, 0.8, 0), radius, 4,
-                ParticleTypes.FLAME, SpellVfxHelper.dust(0xFB923C, 1.9f));
-        level.sendParticles(ParticleTypes.FLASH, player.getX(), player.getY() + 1.2, player.getZ(), 1, 0, 0, 0, 0);
+        ModNetworking.spawnVfx(player, VfxType.FLAME_NOVA, player.position(), player.position(),
+                0xFF5722, 0xFDE047, (float) radius, 34);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().onFire(), dmg);
@@ -680,24 +645,23 @@ public class ClassAbilityHandler {
     }
 
     private static void activateEclipseMoonfield(ServerPlayer player, PlayerClassData data, float magicMult) {
-        ServerLevel level = player.serverLevel();
         double radius = 8.0;
         float masteryMult = 1.0f + data.getSkillRank("eclipse_mastery") * 0.15f;
         float dmg = 8.5f * magicMult * masteryMult;
+        int freezeTicks = 70 + data.getSkillRank("eclipse_mastery") * 15;
 
         player.heal(4.0f + data.getSkillRank("eclipse_mastery") * 1.5f);
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 240, 2));
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 160, 1));
 
-        SpellVfxHelper.arcaneMandala(level, player.position(), radius * 0.78, 0x38BDF8, 0xE0F2FE);
-        SpellVfxHelper.sphereDome(level, player.position().add(0, 1.2, 0), 3.0, 65,
-                SpellVfxHelper.dust(0x7DD3FC, 1.4f), ParticleTypes.SNOWFLAKE);
+        ModNetworking.spawnVfx(player, VfxType.FROST_NOVA, player.position(), player.position(),
+                0x7DD3FC, 0xE0F2FE, (float) radius, 42);
+        ModNetworking.spawnVfx(player, VfxType.ENERGY_DOME, player.position(), player.position(),
+                0x38BDF8, 0xE0F2FE, 3.0f, 36);
 
         for (LivingEntity target : getNearbyHostiles(player, radius)) {
             target.hurt(player.damageSources().freeze(), dmg);
-            target.setTicksFrozen(180);
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 2));
-            SpellVfxHelper.ring(level, target.position().add(0, 0.4, 0), 1.0, 14, ParticleTypes.SNOWFLAKE);
+            IceFreezeManager.freezeEntity(target, freezeTicks);
         }
         playSoundAndNotify(player, SoundEvents.PLAYER_HURT_FREEZE, "Лунное затмение");
     }
