@@ -46,10 +46,10 @@ public class AstralShaders {
     }
 
     public static ShaderInstance getEnergyShader() {
-        return energyShader != null ? energyShader : GameRenderer.getPositionTexColorShader();
+        return energyShader != null ? energyShader : GameRenderer.getPositionColorShader();
     }
 
     public static ShaderInstance getIceShader() {
-        return iceShader != null ? iceShader : GameRenderer.getPositionTexColorShader();
+        return iceShader != null ? iceShader : GameRenderer.getPositionColorShader();
     }
 }

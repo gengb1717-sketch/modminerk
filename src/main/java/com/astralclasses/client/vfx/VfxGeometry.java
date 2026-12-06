@@ -22,10 +22,15 @@ public class VfxGeometry {
                             Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3,
                             float u0, float v0, float u1, float v1,
                             float r, float g, float b, float a) {
-        vc.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(u0, v0).setColor(r, g, b, a);
-        vc.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(u1, v0).setColor(r, g, b, a);
-        vc.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(u1, v1).setColor(r, g, b, a);
-        vc.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(u0, v1).setColor(r, g, b, a);
+        float ca = Math.max(0.0f, Math.min(1.0f, a));
+        if (ca <= 0.004f) return;
+        float cr = Math.max(0.0f, Math.min(1.0f, r));
+        float cg = Math.max(0.0f, Math.min(1.0f, g));
+        float cb = Math.max(0.0f, Math.min(1.0f, b));
+        vc.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setUv(u0, v0).setColor(cr, cg, cb, ca);
+        vc.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setUv(u1, v0).setColor(cr, cg, cb, ca);
+        vc.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setUv(u1, v1).setColor(cr, cg, cb, ca);
+        vc.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setUv(u0, v1).setColor(cr, cg, cb, ca);
     }
 
     /**

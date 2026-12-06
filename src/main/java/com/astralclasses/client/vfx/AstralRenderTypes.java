@@ -21,7 +21,7 @@ public class AstralRenderTypes extends RenderType {
             VertexFormat.Mode.QUADS,
             1536,
             false,
-            true,
+            false,
             CompositeState.builder()
                     .setShaderState(new RenderStateShard.ShaderStateShard(AstralShaders::getEnergyShader))
                     .setTransparencyState(ADDITIVE_TRANSPARENCY)

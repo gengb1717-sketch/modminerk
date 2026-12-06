@@ -17,6 +17,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import org.joml.Matrix4f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,6 +29,7 @@ import java.util.Random;
 
 @EventBusSubscriber(modid = AstralClassesMod.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class ClientVfxEngine {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ClientVfxEngine.class);
 
     private static final List<ActiveVfx> ACTIVE_VFX = new ArrayList<>();
     private static final Map<Integer, FrozenVisual> FROZEN_ENTITIES = new HashMap<>();
@@ -51,6 +54,10 @@ public class ClientVfxEngine {
             this.radius = p.radius();
             this.maxTicks = Math.max(4, p.durationTicks());
             this.seed = p.seed();
+        }
+
+        boolean usesIcePass() {
+            return type == VfxType.FROST_NOVA || type == VfxType.ICE_SHATTER || type == VfxType.ENERGY_DOME;
         }
     }
 
@@ -133,14 +140,22 @@ public class ClientVfxEngine {
 
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
-        Matrix4f mat = poseStack.last().pose();
-        VertexConsumer iceVc = event.getMultiBufferSource().getBuffer(AstralRenderTypes.ICE_CRYSTAL);
-        VfxGeometry.drawEntityIcePrison(iceVc, mat, entity.getBbWidth(), entity.getBbHeight(), alpha, fv.seed);
-        poseStack.popPose();
+        try {
+            Matrix4f mat = poseStack.last().pose();
+            VertexConsumer iceVc = event.getMultiBufferSource().getBuffer(AstralRenderTypes.ICE_CRYSTAL);
+            VfxGeometry.drawEntityIcePrison(iceVc, mat, entity.getBbWidth(), entity.getBbHeight(), alpha, fv.seed);
+        } catch (Exception e) {
+            LOGGER.error("Error rendering ice prison VFX", e);
+        } finally {
+            poseStack.popPose();
+        }
     }
 
     /**
      * Основной цикл потокового рендера всех активных 3D шейдерных эффектов (60-144 FPS).
+     * ВАЖНО: В Minecraft 1.21.1 кастомные RenderType делят один sharedBuffer внутри BufferSource,
+     * поэтому мы строго разделяем рендер на 2 отдельных прохода (сначала ICE_CRYSTAL, затем ENERGY_ADDITIVE)
+     * с обязательным endBatch после каждого прохода.
      */
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -158,47 +173,73 @@ public class ClientVfxEngine {
 
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
-        poseStack.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f mat = poseStack.last().pose();
+        try {
+            poseStack.translate(-cam.x, -cam.y, -cam.z);
+            Matrix4f mat = poseStack.last().pose();
+            MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
 
-        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
-        VertexConsumer energyVc = bufferSource.getBuffer(AstralRenderTypes.ENERGY_ADDITIVE);
-        VertexConsumer iceVc = bufferSource.getBuffer(AstralRenderTypes.ICE_CRYSTAL);
-
-        for (ActiveVfx vfx : ACTIVE_VFX) {
-            float age = vfx.ageTicks + partialTick;
-            float progress = Math.max(0.0f, Math.min(1.0f, age / vfx.maxTicks));
-            double timeSec = age / 20.0;
-
-            switch (vfx.type) {
-                case LIGHTNING_BOLT -> renderLightningBolt(energyVc, mat, vfx, progress);
-                case LIGHTNING_STORM_RING -> renderLightningStormRing(energyVc, mat, vfx, progress, timeSec);
-                case FROST_NOVA -> renderFrostNova(energyVc, iceVc, mat, vfx, progress, timeSec);
-                case ICE_SHATTER -> renderIceShatter(energyVc, iceVc, mat, vfx, progress, timeSec);
-                case FLAME_NOVA -> renderFlameNova(energyVc, mat, vfx, progress, timeSec);
-                case EARTH_SLAM -> renderEarthSlam(energyVc, mat, vfx, progress, timeSec);
-                case ARCANE_MANDALA -> renderArcaneMandala(energyVc, mat, vfx, progress, timeSec);
-                case CELESTIAL_BEAM -> renderCelestialBeam(energyVc, mat, vfx, progress, timeSec);
-                case ENERGY_DOME -> renderEnergyDome(energyVc, iceVc, mat, vfx, progress, timeSec);
-                case SLASH_ARC -> renderSlashArc(energyVc, mat, vfx, progress);
-                case ENERGY_STREAM -> renderEnergyStream(energyVc, mat, vfx, progress, timeSec);
+            // ПРОХОД 1: Полупрозрачный 3D лёд и купола (ICE_CRYSTAL)
+            boolean hasIce = false;
+            for (ActiveVfx vfx : ACTIVE_VFX) {
+                if (vfx.usesIcePass()) {
+                    hasIce = true;
+                    break;
+                }
             }
-        }
+            if (hasIce) {
+                VertexConsumer iceVc = bufferSource.getBuffer(AstralRenderTypes.ICE_CRYSTAL);
+                for (ActiveVfx vfx : ACTIVE_VFX) {
+                    if (!vfx.usesIcePass()) continue;
+                    float age = vfx.ageTicks + partialTick;
+                    float progress = Math.max(0.0f, Math.min(1.0f, age / vfx.maxTicks));
+                    double timeSec = age / 20.0;
 
-        bufferSource.endBatch(AstralRenderTypes.ICE_CRYSTAL);
-        bufferSource.endBatch(AstralRenderTypes.ENERGY_ADDITIVE);
-        poseStack.popPose();
+                    switch (vfx.type) {
+                        case FROST_NOVA -> renderFrostNovaIce(iceVc, mat, vfx, progress);
+                        case ICE_SHATTER -> renderIceShatterIce(iceVc, mat, vfx, progress, timeSec);
+                        case ENERGY_DOME -> renderEnergyDomeIce(iceVc, mat, vfx, progress);
+                        default -> {}
+                    }
+                }
+                bufferSource.endBatch(AstralRenderTypes.ICE_CRYSTAL);
+            }
+
+            // ПРОХОД 2: Аддитивная светящаяся энергия (ENERGY_ADDITIVE)
+            VertexConsumer energyVc = bufferSource.getBuffer(AstralRenderTypes.ENERGY_ADDITIVE);
+            for (ActiveVfx vfx : ACTIVE_VFX) {
+                float age = vfx.ageTicks + partialTick;
+                float progress = Math.max(0.0f, Math.min(1.0f, age / vfx.maxTicks));
+                double timeSec = age / 20.0;
+
+                switch (vfx.type) {
+                    case LIGHTNING_BOLT -> renderLightningBolt(energyVc, mat, vfx, progress);
+                    case LIGHTNING_STORM_RING -> renderLightningStormRing(energyVc, mat, vfx, progress, timeSec);
+                    case FROST_NOVA -> renderFrostNovaEnergy(energyVc, mat, vfx, progress, timeSec);
+                    case ICE_SHATTER -> renderIceShatterEnergy(energyVc, mat, vfx, progress, timeSec);
+                    case FLAME_NOVA -> renderFlameNova(energyVc, mat, vfx, progress, timeSec);
+                    case EARTH_SLAM -> renderEarthSlam(energyVc, mat, vfx, progress, timeSec);
+                    case ARCANE_MANDALA -> renderArcaneMandala(energyVc, mat, vfx, progress, timeSec);
+                    case CELESTIAL_BEAM -> renderCelestialBeam(energyVc, mat, vfx, progress, timeSec);
+                    case ENERGY_DOME -> renderEnergyDomeEnergy(energyVc, mat, vfx, progress, timeSec);
+                    case SLASH_ARC -> renderSlashArc(energyVc, mat, vfx, progress);
+                    case ENERGY_STREAM -> renderEnergyStream(energyVc, mat, vfx, progress, timeSec);
+                }
+            }
+            bufferSource.endBatch(AstralRenderTypes.ENERGY_ADDITIVE);
+        } catch (Exception e) {
+            LOGGER.error("Error rendering Astral Classes VFX", e);
+        } finally {
+            poseStack.popPose();
+        }
     }
 
     // ==================== PROCEDURAL EFFECT RENDERERS ====================
 
     private static void renderLightningBolt(VertexConsumer energyVc, Matrix4f mat, ActiveVfx vfx, float p) {
         float alpha = (1.0f - p) * (1.0f - p * 0.3f);
-        // Пересчёт микро-сегментов каждые 2 тика создаёт живой треск молнии
         long dynamicSeed = vfx.seed + (vfx.ageTicks / 2) * 31L;
         VfxGeometry.drawProceduralLightning(energyVc, mat, vfx.origin, vfx.target,
                 vfx.primaryColor, vfx.secondaryColor, Math.max(0.06f, vfx.radius * 0.08f), alpha, dynamicSeed);
-        // Вспышка в точке удара
         VfxGeometry.drawFlatRing(energyVc, mat, vfx.target.add(0, 0.12, 0),
                 0.2 + p * 0.8, 0.6 + p * 1.8, 20, p * 4.0, vfx.primaryColor, alpha * 0.8f);
     }
@@ -213,7 +254,6 @@ public class ClientVfxEngine {
         VfxGeometry.drawArcaneMandala(energyVc, mat, vfx.origin, vfx.radius * 0.65 * Math.min(1f, p * 3f),
                 t, vfx.primaryColor, vfx.secondaryColor, alpha * 0.75f);
 
-        // 7 ветвящихся дуг молний, расходящихся от эпицентра
         Random rand = new Random(vfx.seed);
         long frameSalt = (vfx.ageTicks / 2) * 97L;
         for (int i = 0; i < 7; i++) {
@@ -225,20 +265,10 @@ public class ClientVfxEngine {
         }
     }
 
-    private static void renderFrostNova(VertexConsumer energyVc, VertexConsumer iceVc, Matrix4f mat,
-                                        ActiveVfx vfx, float p, double t) {
-        float ease = 1.0f - (1.0f - p) * (1.0f - p) * (1.0f - p);
+    private static void renderFrostNovaIce(VertexConsumer iceVc, Matrix4f mat, ActiveVfx vfx, float p) {
         float fadeOut = p > 0.72f ? (1.0f - p) / 0.28f : 1.0f;
         float grow = Math.min(1.0f, p * 4.5f);
 
-        // Расширяющаяся ледяная волна + морозная мандала
-        double ringR = vfx.radius * ease;
-        VfxGeometry.drawFlatRing(energyVc, mat, vfx.origin.add(0, 0.10, 0),
-                ringR * 0.68, ringR, 40, t * 0.8, vfx.primaryColor, (1.0f - p) * 0.95f);
-        VfxGeometry.drawArcaneMandala(energyVc, mat, vfx.origin, vfx.radius * 0.75 * grow,
-                t * 0.6, vfx.primaryColor, vfx.secondaryColor, fadeOut * 0.75f);
-
-        // Кольцо острых 3D ледяных глыб, вырывающихся из земли!
         Random rand = new Random(vfx.seed);
         int spikes = 14;
         for (int i = 0; i < spikes; i++) {
@@ -253,14 +283,20 @@ public class ClientVfxEngine {
         }
     }
 
-    private static void renderIceShatter(VertexConsumer energyVc, VertexConsumer iceVc, Matrix4f mat,
-                                         ActiveVfx vfx, float p, double t) {
-        float alpha = 1.0f - p;
-        // Вспышка раскола
-        VfxGeometry.drawFlatRing(energyVc, mat, vfx.origin,
-                0.15 + p * vfx.radius * 0.6, 0.5 + p * vfx.radius * 1.35, 24, t * 3.0, vfx.primaryColor, alpha * 0.9f);
+    private static void renderFrostNovaEnergy(VertexConsumer energyVc, Matrix4f mat, ActiveVfx vfx, float p, double t) {
+        float ease = 1.0f - (1.0f - p) * (1.0f - p) * (1.0f - p);
+        float fadeOut = p > 0.72f ? (1.0f - p) / 0.28f : 1.0f;
+        float grow = Math.min(1.0f, p * 4.5f);
 
-        // 14 разлетающихся 3D осколков льда с гравитацией
+        double ringR = vfx.radius * ease;
+        VfxGeometry.drawFlatRing(energyVc, mat, vfx.origin.add(0, 0.10, 0),
+                ringR * 0.68, ringR, 40, t * 0.8, vfx.primaryColor, (1.0f - p) * 0.95f);
+        VfxGeometry.drawArcaneMandala(energyVc, mat, vfx.origin, vfx.radius * 0.75 * grow,
+                t * 0.6, vfx.primaryColor, vfx.secondaryColor, fadeOut * 0.75f);
+    }
+
+    private static void renderIceShatterIce(VertexConsumer iceVc, Matrix4f mat, ActiveVfx vfx, float p, double t) {
+        float alpha = 1.0f - p;
         Random rand = new Random(vfx.seed);
         for (int i = 0; i < 14; i++) {
             double yaw = rand.nextDouble() * Math.PI * 2.0;
@@ -276,12 +312,17 @@ public class ClientVfxEngine {
         }
     }
 
+    private static void renderIceShatterEnergy(VertexConsumer energyVc, Matrix4f mat, ActiveVfx vfx, float p, double t) {
+        float alpha = 1.0f - p;
+        VfxGeometry.drawFlatRing(energyVc, mat, vfx.origin,
+                0.15 + p * vfx.radius * 0.6, 0.5 + p * vfx.radius * 1.35, 24, t * 3.0, vfx.primaryColor, alpha * 0.9f);
+    }
+
     private static void renderFlameNova(VertexConsumer energyVc, Matrix4f mat, ActiveVfx vfx, float p, double t) {
         float ease = 1.0f - (1.0f - p) * (1.0f - p);
         float alpha = 1.0f - p;
         double curR = Math.max(0.4, vfx.radius * ease);
 
-        // Огненное кольцо + поднимающаяся стена пламени + двойной огненный вихрь
         VfxGeometry.drawFlatRing(energyVc, mat, vfx.origin.add(0, 0.12, 0),
                 curR * 0.55, curR, 40, t * 2.0, vfx.primaryColor, alpha);
         VfxGeometry.drawVerticalCylinder(energyVc, mat, vfx.origin,
@@ -296,7 +337,6 @@ public class ClientVfxEngine {
         float ease = 1.0f - (1.0f - p) * (1.0f - p);
         float alpha = 1.0f - p;
 
-        // Тройная сейсмическая ударная волна
         for (int wave = 0; wave < 3; wave++) {
             float wp = Math.max(0.0f, Math.min(1.0f, p * 1.35f - wave * 0.16f));
             if (wp <= 0.0f || wp >= 1.0f) continue;
@@ -306,7 +346,6 @@ public class ClientVfxEngine {
                     wave == 0 ? vfx.primaryColor : vfx.secondaryColor, (1.0f - wp) * 0.9f);
         }
 
-        // Вырывающиеся из разломов столбы энергии
         Random rand = new Random(vfx.seed);
         for (int i = 0; i < 10; i++) {
             double angle = (2.0 * Math.PI * i) / 10.0 + rand.nextDouble() * 0.3;
@@ -337,19 +376,16 @@ public class ClientVfxEngine {
         double beamHeight = 22.0;
         double coreR = Math.max(0.35, vfx.radius * 0.22) * (1.0 - p * 0.55);
 
-        // Внешний светящийся столб + ослепительное белое ядро
         VfxGeometry.drawVerticalCylinder(energyVc, mat, vfx.origin,
                 coreR * 1.9, coreR * 1.3, beamHeight, 24, t * 2.2, vfx.primaryColor, fade * 0.78f);
         VfxGeometry.drawVerticalCylinder(energyVc, mat, vfx.origin,
                 coreR * 0.7, coreR * 0.55, beamHeight, 16, -t * 3.5, vfx.secondaryColor, fade);
 
-        // Две спирали, закручивающиеся вокруг небесного луча
         VfxGeometry.drawHelixRibbon(energyVc, mat, vfx.origin, coreR * 2.6, beamHeight * 0.75, 4.0,
                 t * 6.0, 0.18, 36, vfx.primaryColor, fade * 0.85f);
         VfxGeometry.drawHelixRibbon(energyVc, mat, vfx.origin, coreR * 2.6, beamHeight * 0.75, 4.0,
                 t * 6.0 + Math.PI, 0.18, 36, vfx.secondaryColor, fade * 0.85f);
 
-        // Мандала и ударная волна в точке попадания
         VfxGeometry.drawArcaneMandala(energyVc, mat, vfx.origin, vfx.radius * open, t * 1.4,
                 vfx.primaryColor, vfx.secondaryColor, fade * 0.9f);
         double shockR = vfx.radius * 1.35 * (1.0 - (1.0 - p) * (1.0 - p));
@@ -357,16 +393,21 @@ public class ClientVfxEngine {
                 shockR * 0.74, shockR, 36, -t * 2.0, vfx.primaryColor, (1.0f - p) * 0.95f);
     }
 
-    private static void renderEnergyDome(VertexConsumer energyVc, VertexConsumer iceVc, Matrix4f mat,
-                                         ActiveVfx vfx, float p, double t) {
+    private static void renderEnergyDomeIce(VertexConsumer iceVc, Matrix4f mat, ActiveVfx vfx, float p) {
         float open = Math.min(1.0f, p * 5.0f);
         float ease = 1.0f - (1.0f - open) * (1.0f - open);
         float fade = p > 0.65f ? (1.0f - p) / 0.35f : 1.0f;
         double r = vfx.radius * ease;
 
-        // 3D полупрозрачная сфера с эффектом Френеля
         VfxGeometry.drawSphereDome(iceVc, mat, vfx.origin.add(0, 1.0, 0), r, 14, 24, vfx.primaryColor, fade * 0.88f);
-        // Внутренняя энергетическая мандала + расширяющееся кольцо
+    }
+
+    private static void renderEnergyDomeEnergy(VertexConsumer energyVc, Matrix4f mat, ActiveVfx vfx, float p, double t) {
+        float open = Math.min(1.0f, p * 5.0f);
+        float ease = 1.0f - (1.0f - open) * (1.0f - open);
+        float fade = p > 0.65f ? (1.0f - p) / 0.35f : 1.0f;
+        double r = vfx.radius * ease;
+
         VfxGeometry.drawArcaneMandala(energyVc, mat, vfx.origin, r * 1.12, t * 1.2,
                 vfx.primaryColor, vfx.secondaryColor, fade * 0.85f);
         VfxGeometry.drawFlatRing(energyVc, mat, vfx.origin.add(0, 0.15, 0),
